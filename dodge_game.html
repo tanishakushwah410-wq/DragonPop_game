@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DragonPop</title>
+
+  <!-- Google Fonts: Fredoka (rounded arcade display) + Plus Jakarta Sans (clean UI) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background: #120926;
+      overflow: hidden;
+      font-family: 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+      color: #ffffff;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* Top HUD */
+    #hud {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .pill {
+      background: rgba(34, 15, 74, 0.92);
+      border: 2.5px solid #ff70a6;
+      border-radius: 999px;
+      padding: 8px 20px;
+      font-family: 'Fredoka', sans-serif;
+      font-size: clamp(1rem, 2.5vw, 1.35rem);
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      box-shadow: 0 4px 0 #8a1c4a;
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.45);
+      font-variant-numeric: tabular-nums;
+    }
+
+    #status-bar {
+      position: absolute;
+      top: 72px;
+      left: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .badge {
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      background: rgba(20, 10, 40, 0.94);
+      border: 2px solid #ff85b3;
+      color: #ffc2d9;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .badge.big {
+      border-color: #ffe600;
+      color: #ffe600;
+    }
+
+    /* Start & Game Over Screens */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(18, 9, 38, 0.86);
+      backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      z-index: 10;
+    }
+
+    h1 {
+      font-family: 'Fredoka', sans-serif;
+      font-size: clamp(2.5rem, 7.5vw, 4.7rem);
+      font-weight: 700;
+      line-height: 1.05;
+      color: #ff70a6;
+      text-shadow: 0 6px 0 #ffe600, 0 14px 28px rgba(255, 112, 166, 0.4);
+      margin-bottom: 14px;
+      letter-spacing: 0.5px;
+    }
+
+    p {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(1rem, 2.4vw, 1.18rem);
+      font-weight: 500;
+      color: #e6deff;
+      max-width: 530px;
+      line-height: 1.6;
+      margin-bottom: 22px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px 18px;
+      margin-bottom: 28px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 14px 22px;
+      border-radius: 20px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.94rem;
+      font-weight: 700;
+      max-width: 600px;
+    }
+
+    button {
+      font-family: 'Fredoka', sans-serif;
+      background: linear-gradient(180deg, #ff85b3, #ff4d8d);
+      color: #ffffff;
+      border: 3px solid #ffffff;
+      padding: 14px 42px;
+      font-size: clamp(1.2rem, 3vw, 1.5rem);
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 7px 0 #961443, 0 14px 25px rgba(255, 77, 141, 0.45);
+      text-shadow: 0 2px 3px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    button:hover {
+      filter: brightness(1.06);
+      transform: translateY(-2px);
+    }
+
+    button:active {
+      transform: translateY(4px);
+      box-shadow: 0 3px 0 #961443;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Score & Best Score HUD -->
+  <div id="hud">
+    <div class="pill">SCORE: <span id="score-el">0</span></div>
+    <div class="pill">BEST: <span id="best-el">0</span></div>
+  </div>
+
+  <!-- Dragon Size State Badge -->
+  <div id="status-bar">
+    <div id="dragon-badge" class="badge">🩷 BABY PINK DRAGON</div>
+  </div>
+
+  <!-- Start Screen -->
+  <div id="start-screen" class="overlay">
+    <h1>DragonPop</h1>
+    <p>Fly your cute <b>Baby Pink Dragon</b> with <b>WASD / Arrows</b> or <b>Mouse / Touch Drag</b>. Dodge obstacles and grab Gift Boxes to grow big!</p>
+    <div class="legend">
+      <div>🍬 Spiky Candies, Slime &amp; Grumpy Clouds (Dodge!)</div>
+      <div>🎁 Gift Box = Big Dragon</div>
+      <div>💥 Hit Obstacle while Big = Shrinks to Baby</div>
+    </div>
+    <button id="start-btn">PLAY NOW</button>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div id="gameover-screen" class="overlay hidden">
+    <h1 style="color: #ff4d8d; text-shadow: 0 6px 0 #6e0d30;">POP! GAME OVER</h1>
+    <p id="final-score-text" style="font-family: 'Fredoka', sans-serif; font-size: 1.5rem; font-weight: 700;">Final Score: 0</p>
+    <button id="restart-btn">PLAY AGAIN</button>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <script>
+    // ==========================================
+    // 1. CUSTOMIZABLE NUMBERS (Tweak game feel)
+    // ==========================================
+    const CONFIG = {
+      playerSpeed: 8.5,         // Keyboard movement speed (60fps units)
+      babyRadius: 22,           // Small Baby Pink Dragon size
+      bigRadius: 38,            // Big Pink Dragon size after collecting a Gift Box
+      baseObstacleSpeed: 3.6,   // Starting downward speed of obstacles
+      spawnInterval: 32,        // Base frames between spawns (lower = more obstacles)
+      difficultyRate: 0.0008,   // How fast speed & spawn rate ramp up over time
+      giftBoxChance: 0.12,      // 12% chance a spawn is a Gift Box
+      invincibleFrames: 75,     // Brief safety blink (~1.25s) right after shrinking
+      shakePower: 16            // Screen shake strength on impact
+    };
+
+    // ==========================================
+    // 2. SOUND EFFECTS (Safe Web Audio API)
+    // ==========================================
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+
+    function playTone(type) {
+      try {
+        if (!AudioCtx) return;
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+
+        if (type === 'grow') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(360, now);
+          osc.frequency.exponentialRampToValueAtTime(880, now + 0.25);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (type === 'shrink') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(160, now + 0.28);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.start(now);
+          osc.stop(now + 0.28);
+        } else if (type === 'crash') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(190, now);
+          osc.frequency.exponentialRampToValueAtTime(45, now + 0.42);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+          osc.start(now);
+          osc.stop(now + 0.42);
+        }
+      } catch (_) {}
+    }
+
+    // ==========================================
+    // 3. CRISP HIGH-DPI CANVAS & GAME STATE
+    // ==========================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const scoreEl = document.getElementById('score-el');
+    const bestEl = document.getElementById('best-el');
+    const dragonBadge = document.getElementById('dragon-badge');
+    const startScreen = document.getElementById('start-screen');
+    const gameOverScreen = document.getElementById('gameover-screen');
+    const finalScoreText = document.getElementById('final-score-text');
+
+    // Logical viewport size (used for game physics & positions)
+    let viewWidth = Math.max(320, window.innerWidth);
+    let viewHeight = Math.max(320, window.innerHeight);
+
+    // Scale backing store by devicePixelRatio so lines & shapes look sharp/clear
+    function resizeCanvas() {
+      viewWidth = Math.max(320, window.innerWidth);
+      viewHeight = Math.max(320, window.innerHeight);
+      const dpr = Math.min(2.5, Math.max(1, window.devicePixelRatio || 1));
+
+      canvas.width = Math.round(viewWidth * dpr);
+      canvas.height = Math.round(viewHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    let gameState = 'START';
+    let score = 0;
+    let bestScore = 0;
+    try {
+      bestScore = Number(localStorage.getItem('dragonPopBest') || 0) || 0;
+    } catch (_) {}
+    bestEl.textContent = bestScore;
+
+    let simFrames = 0;
+    let spawnAccumulator = 0;
+    let difficulty = 1;
+    let shakeFrames = 0;
+    let bgWaveOffset = 0;
+    let gameOverTimeoutId = null;
+
+    const player = {
+      x: viewWidth / 2,
+      y: viewHeight - 120,
+      radius: CONFIG.babyRadius,
+      targetRadius: CONFIG.babyRadius,
+      isBig: false,
+      invincibleTimer: 0,
+      wingPhase: 0,
+      tilt: 0
+    };
+
+    let obstacles = [];
+    let giftBoxes = [];
+    let particles = [];
+    let floatingPopups = [];
+    let sparkles = [];
+
+    for (let i = 0; i < 55; i++) {
+      sparkles.push({
+        x: Math.random() * viewWidth,
+        y: Math.random() * viewHeight,
+        size: Math.random() * 2.5 + 1,
+        speed: Math.random() * 1.4 + 0.4
+      });
+    }
+
+    // ==========================================
+    // 4. CONTROLS (Keyboard + Mouse/Touch Drag)
+    // ==========================================
+    const keys = Object.create(null);
+    window.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; });
+    window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+    window.addEventListener('blur', () => {
+      for (const k in keys) delete keys[k];
+      isDragging = false;
+    });
+
+    let isDragging = false;
+    let dragTarget = { x: player.x, y: player.y };
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (gameState !== 'PLAYING') return;
+      isDragging = true;
+      dragTarget = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (isDragging) dragTarget = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    canvas.addEventListener('touchstart', (e) => {
+      if (gameState !== 'PLAYING' || !e.touches.length) return;
+      isDragging = true;
+      dragTarget = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }, { passive: true });
+    window.addEventListener('touchmove', (e) => {
+      if (isDragging && e.touches.length) {
+        dragTarget = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+    }, { passive: true });
+    window.addEventListener('touchend', () => { isDragging = false; });
+    window.addEventListener('touchcancel', () => { isDragging = false; });
+
+    // ==========================================
+    // 5. HELPERS (Particles, Popups, Spawning)
+    // ==========================================
+    function createBurst(x, y, color, count = 24) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 6 + 1.5;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          radius: Math.random() * 4 + 2,
+          color,
+          alpha: 1
+        });
+      }
+    }
+
+    function addPopup(x, y, text, color) {
+      floatingPopups.push({ x, y, text, color, alpha: 1, vy: -1.8 });
+    }
+
+    function updateDragonBadge() {
+      if (player.isBig) {
+        dragonBadge.textContent = '🩷 BIG PINK DRAGON (SHIELDED!)';
+        dragonBadge.classList.add('big');
+      } else {
+        dragonBadge.textContent = '🩷 BABY PINK DRAGON';
+        dragonBadge.classList.remove('big');
+      }
+    }
+
+    function spawnObstacle() {
+      const radius = Math.random() * 16 + 17;
+      const safeSpan = Math.max(20, viewWidth - radius * 2);
+      const x = Math.random() * safeSpan + radius;
+      const types = ['CANDY', 'SLIME', 'CLOUD'];
+      const kind = types[Math.floor(Math.random() * types.length)];
+
+      obstacles.push({
+        x,
+        y: -radius - 12,
+        radius,
+        speed: (CONFIG.baseObstacleSpeed + Math.random() * 1.8) * difficulty,
+        vx: kind === 'SLIME' ? (Math.random() < 0.5 ? -2.3 : 2.3) : 0,
+        kind,
+        rotation: Math.random() * Math.PI * 2,
+        wobble: Math.random() * Math.PI * 2
+      });
+    }
+
+    function spawnGiftBox() {
+      const radius = 18;
+      const safeSpan = Math.max(20, viewWidth - radius * 2);
+      const x = Math.random() * safeSpan + radius;
+
+      giftBoxes.push({
+        x,
+        y: -radius - 12,
+        radius,
+        speed: CONFIG.baseObstacleSpeed * 0.9,
+        wobble: Math.random() * Math.PI * 2
+      });
+    }
+
+    // ==========================================
+    // 6. GAME STATES
+    // ==========================================
+    function startGame() {
+      if (gameOverTimeoutId) {
+        clearTimeout(gameOverTimeoutId);
+        gameOverTimeoutId = null;
+      }
+
+      gameState = 'PLAYING';
+      score = 0;
+      simFrames = 0;
+      spawnAccumulator = 0;
+      difficulty = 1;
+      shakeFrames = 0;
+      isDragging = false;
+
+      player.x = viewWidth / 2;
+      player.y = Math.min(viewHeight - 90, Math.max(80, viewHeight - 120));
+      player.radius = CONFIG.babyRadius;
+      player.targetRadius = CONFIG.babyRadius;
+      player.isBig = false;
+      player.invincibleTimer = 0;
+      player.tilt = 0;
+      dragTarget = { x: player.x, y: player.y };
+
+      obstacles = [];
+      giftBoxes = [];
+      particles = [];
+      floatingPopups = [];
+
+      scoreEl.textContent = '0';
+      updateDragonBadge();
+      startScreen.classList.add('hidden');
+      gameOverScreen.classList.add('hidden');
+      playTone('grow');
+    }
+
+    function gameOver() {
+      gameState = 'GAMEOVER';
+      isDragging = false;
+      shakeFrames = 22;
+      playTone('crash');
+      createBurst(player.x, player.y, '#ff70a6', 45);
+
+      const finalScore = Math.floor(score);
+      if (finalScore > bestScore) {
+        bestScore = finalScore;
+        bestEl.textContent = bestScore;
+        try {
+          localStorage.setItem('dragonPopBest', String(bestScore));
+        } catch (_) {}
+      }
+
+      finalScoreText.textContent = `Final Score: ${finalScore}`;
+      gameOverTimeoutId = setTimeout(() => {
+        gameOverScreen.classList.remove('hidden');
+        gameOverTimeoutId = null;
+      }, 550);
+    }
+
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('restart-btn').addEventListener('click', startGame);
+
+    // ==========================================
+    // 7. UPDATE LOGIC (Delta-time normalized)
+    // ==========================================
+    function update(dt) {
+      bgWaveOffset = (bgWaveOffset + 1.5 * dt) % 60;
+      sparkles.forEach((s) => {
+        s.y += s.speed * dt;
+        if (s.y > viewHeight) {
+          s.y = 0;
+          s.x = Math.random() * viewWidth;
+        }
+      });
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.alpha -= 0.028 * dt;
+        if (p.alpha <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = floatingPopups.length - 1; i >= 0; i--) {
+        const fp = floatingPopups[i];
+        fp.y += fp.vy * dt;
+        fp.alpha -= 0.02 * dt;
+        if (fp.alpha <= 0) floatingPopups.splice(i, 1);
+      }
+
+      if (shakeFrames > 0) shakeFrames = Math.max(0, shakeFrames - dt);
+      if (gameState !== 'PLAYING') return;
+
+      const prevTrailStep = Math.floor(simFrames / 2);
+      simFrames += dt;
+      const currTrailStep = Math.floor(simFrames / 2);
+
+      difficulty += CONFIG.difficultyRate * dt;
+      player.wingPhase += 0.24 * dt;
+
+      if (player.invincibleTimer > 0) {
+        player.invincibleTimer = Math.max(0, player.invincibleTimer - dt);
+      }
+
+      // Smoothly grow or shrink dragon radius
+      player.targetRadius = player.isBig ? CONFIG.bigRadius : CONFIG.babyRadius;
+      const radiusLerp = 1 - Math.pow(1 - 0.16, dt);
+      player.radius += (player.targetRadius - player.radius) * radiusLerp;
+
+      // Survival score
+      score += 0.2 * difficulty * dt;
+      scoreEl.textContent = String(Math.floor(score));
+
+      // Movement & tilt angle
+      const prevX = player.x;
+      const moveStep = CONFIG.playerSpeed * dt;
+      if (keys['arrowleft'] || keys['a']) player.x -= moveStep;
+      if (keys['arrowright'] || keys['d']) player.x += moveStep;
+      if (keys['arrowup'] || keys['w']) player.y -= moveStep;
+      if (keys['arrowdown'] || keys['s']) player.y += moveStep;
+
+      if (isDragging) {
+        const dragLerp = 1 - Math.pow(1 - 0.24, dt);
+        player.x += (dragTarget.x - player.x) * dragLerp;
+        player.y += (dragTarget.y - player.y) * dragLerp;
+      }
+
+      const dxMove = player.x - prevX;
+      player.tilt += (Math.max(-0.32, Math.min(0.32, dxMove * 0.035)) - player.tilt) * 0.2;
+
+      // Screen bounds
+      if (viewWidth > player.radius * 2) {
+        player.x = Math.max(player.radius, Math.min(viewWidth - player.radius, player.x));
+      } else {
+        player.x = viewWidth / 2;
+      }
+      if (viewHeight > player.radius * 2) {
+        player.y = Math.max(player.radius, Math.min(viewHeight - player.radius, player.y));
+      } else {
+        player.y = viewHeight / 2;
+      }
+
+      // Pink sparkle trail
+      if (currTrailStep > prevTrailStep) {
+        particles.push({
+          x: player.x + (Math.random() - 0.5) * (player.radius * 0.6),
+          y: player.y + player.radius * 0.9,
+          vx: (Math.random() - 0.5) * 1.3,
+          vy: Math.random() * 2 + 1.5,
+          radius: player.isBig ? Math.random() * 4.5 + 2.2 : Math.random() * 3 + 1.4,
+          color: player.isBig ? '#ffe600' : '#ff85b3',
+          alpha: 0.85
+        });
+      }
+
+      // Spawn obstacles & Gift Boxes
+      const currentInterval = Math.max(12, Math.floor(CONFIG.spawnInterval / difficulty));
+      spawnAccumulator += dt;
+      while (spawnAccumulator >= currentInterval) {
+        spawnAccumulator -= currentInterval;
+        if (Math.random() < CONFIG.giftBoxChance) {
+          spawnGiftBox();
+        } else {
+          spawnObstacle();
+        }
+      }
+
+      // Update Gift Boxes -> Grow Baby Pink Dragon into Big Pink Dragon!
+      for (let i = giftBoxes.length - 1; i >= 0; i--) {
+        const gift = giftBoxes[i];
+        gift.y += gift.speed * dt;
+        gift.wobble += 0.1 * dt;
+
+        const dist = Math.hypot(player.x - gift.x, player.y - gift.y);
+        if (dist < player.radius + gift.radius) {
+          playTone('grow');
+          createBurst(gift.x, gift.y, '#ffe600', 28);
+          score += 30;
+          scoreEl.textContent = String(Math.floor(score));
+
+          if (!player.isBig) {
+            player.isBig = true;
+            updateDragonBadge();
+            addPopup(gift.x, gift.y - 14, 'BIG DRAGON MODE!', '#ffe600');
+          } else {
+            addPopup(gift.x, gift.y - 14, 'BONUS +30!', '#ffe600');
+          }
+
+          giftBoxes.splice(i, 1);
+          continue;
+        }
+
+        if (gift.y - gift.radius > viewHeight) {
+          giftBoxes.splice(i, 1);
+        }
+      }
+
+      // Update Obstacles -> If Big Dragon hits obstacle, shrink back to Baby!
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const obs = obstacles[i];
+        obs.y += obs.speed * dt;
+        obs.x += obs.vx * dt;
+        obs.rotation += 0.045 * dt;
+        obs.wobble += 0.12 * dt;
+
+        if (viewWidth > obs.radius * 2) {
+          if (obs.x - obs.radius < 0) {
+            obs.x = obs.radius;
+            obs.vx = Math.abs(obs.vx);
+          } else if (obs.x + obs.radius > viewWidth) {
+            obs.x = viewWidth - obs.radius;
+            obs.vx = -Math.abs(obs.vx);
+          }
+        }
+
+        const dist = Math.hypot(player.x - obs.x, player.y - obs.y);
+        if (dist < player.radius + obs.radius - 3) {
+          if (player.invincibleTimer > 0) {
+            obstacles.splice(i, 1);
+            continue;
+          } else if (player.isBig) {
+            player.isBig = false;
+            player.invincibleTimer = CONFIG.invincibleFrames;
+            updateDragonBadge();
+            shakeFrames = 14;
+            playTone('shrink');
+            createBurst(obs.x, obs.y, '#ff85b3', 30);
+            addPopup(player.x, player.y - 24, 'SHRUNK TO BABY!', '#ffc2d9');
+            obstacles.splice(i, 1);
+            continue;
+          } else {
+            gameOver();
+            return;
+          }
+        }
+
+        if (obs.y - obs.radius > viewHeight) {
+          obstacles.splice(i, 1);
+        }
+      }
+    }
+
+    // ==========================================
+    // 8. CRISP DRAW LOGIC (No Blur, Sharp Outlines)
+    // ==========================================
+    function drawBabyPinkDragon() {
+      if (gameState === 'GAMEOVER') return;
+
+      if (player.invincibleTimer > 0 && Math.floor(player.invincibleTimer / 4) % 2 === 0) {
+        return;
+      }
+
+      const r = player.radius;
+      const flap = Math.sin(player.wingPhase) * (r * 0.22);
+      const pinkMain = player.isBig ? '#ff4d94' : '#ff7eb6';
+      const pinkShade = '#db2777';
+      const outlineColor = '#281242';
+      const creamColor = '#fef08a';
+      const wingOrange = '#fb923c';
+      const flameYellow = '#fde047';
+
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.rotate(player.tilt);
+
+      // Sharp ring indicator when Big Dragon
+      if (player.isBig) {
+        ctx.save();
+        ctx.strokeStyle = '#ffe600';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 9 + Math.sin(player.wingPhase * 0.5) * 2.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = outlineColor;
+      ctx.lineWidth = Math.max(2.4, r * 0.11);
+
+      // Curled Tail on Bottom-Right with Cream Spikes
+      ctx.fillStyle = pinkMain;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.45, r * 0.55);
+      ctx.quadraticCurveTo(r * 1.25, r * 0.65, r * 1.15, r * 1.12);
+      ctx.quadraticCurveTo(r * 0.95, r * 1.25, r * 0.72, r * 0.95);
+      ctx.quadraticCurveTo(r * 0.9, r * 0.78, r * 0.35, r * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = creamColor;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.85, r * 0.52);
+      ctx.lineTo(r * 1.02, r * 0.36);
+      ctx.lineTo(r * 1.08, r * 0.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Left & Right Dragon Wings with Ribs
+      [-1, 1].forEach((dir) => {
+        ctx.save();
+        ctx.scale(dir, 1);
+
+        ctx.fillStyle = wingOrange;
+        ctx.beginPath();
+        ctx.moveTo(r * 0.55, -r * 0.05);
+        ctx.quadraticCurveTo(r * 1.48, -r * 0.55 + flap, r * 1.38, r * 0.36 + flap * 0.6);
+        ctx.quadraticCurveTo(r * 0.95, r * 0.28, r * 0.55, r * 0.32);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = pinkMain;
+        ctx.beginPath();
+        ctx.moveTo(r * 0.52, -r * 0.12);
+        ctx.quadraticCurveTo(r * 1.0, -r * 0.45 + flap * 0.7, r * 1.44, -r * 0.42 + flap);
+        ctx.quadraticCurveTo(r * 1.15, -r * 0.14 + flap * 0.5, r * 0.98, -r * 0.02 + flap * 0.3);
+        ctx.quadraticCurveTo(r * 0.78, -r * 0.05, r * 0.52, r * 0.14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(r * 0.96, -r * 0.02 + flap * 0.3);
+        ctx.lineTo(r * 1.06, r * 0.28 + flap * 0.5);
+        ctx.stroke();
+
+        ctx.restore();
+      });
+
+      // Large Sweeping Horns + Small Inner Horns
+      [-1, 1].forEach((dir) => {
+        ctx.save();
+        ctx.scale(dir, 1);
+
+        ctx.fillStyle = pinkMain;
+        ctx.beginPath();
+        ctx.moveTo(r * 0.26, -r * 0.72);
+        ctx.quadraticCurveTo(r * 0.92, -r * 1.05, r * 0.72, -r * 1.52);
+        ctx.quadraticCurveTo(r * 0.48, -r * 1.25, r * 0.12, -r * 0.88);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = creamColor;
+        ctx.beginPath();
+        ctx.moveTo(r * 0.16, -r * 0.82);
+        ctx.lineTo(r * 0.34, -r * 1.15);
+        ctx.lineTo(r * 0.42, -r * 0.78);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+      });
+
+      // Torso
+      ctx.fillStyle = pinkMain;
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.52, r * 0.68, r * 0.58, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cream Belly
+      ctx.fillStyle = creamColor;
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.58, r * 0.42, r * 0.46, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Flame Emblem on Belly
+      ctx.save();
+      ctx.translate(0, r * 0.54);
+      ctx.fillStyle = wingOrange;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.26);
+      ctx.quadraticCurveTo(r * 0.26, -r * 0.02, r * 0.16, r * 0.16);
+      ctx.quadraticCurveTo(0, r * 0.22, -r * 0.16, r * 0.16);
+      ctx.quadraticCurveTo(-r * 0.26, -r * 0.02, 0, -r * 0.26);
+      ctx.fill();
+
+      ctx.fillStyle = flameYellow;
+      ctx.beginPath();
+      ctx.arc(0, r * 0.05, r * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Cute Raised Claws / Arms
+      ctx.fillStyle = pinkMain;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.45, r * 0.42, r * 0.22, r * 0.26, -0.3, 0, Math.PI * 2);
+      ctx.ellipse(r * 0.45, r * 0.42, r * 0.22, r * 0.26, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Feet
+      ctx.fillStyle = pinkShade;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.38, r * 1.02, r * 0.26, r * 0.18, 0, 0, Math.PI * 2);
+      ctx.ellipse(r * 0.38, r * 1.02, r * 0.26, r * 0.18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Big Cute Dragon Head
+      ctx.fillStyle = pinkMain;
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.18, r * 0.88, r * 0.72, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cheek Frills / Spikes
+      [-1, 1].forEach((dir) => {
+        ctx.fillStyle = pinkMain;
+        ctx.beginPath();
+        ctx.moveTo(dir * r * 0.78, -r * 0.18);
+        ctx.lineTo(dir * r * 1.02, -r * 0.06);
+        ctx.lineTo(dir * r * 0.82, r * 0.06);
+        ctx.lineTo(dir * r * 0.98, r * 0.16);
+        ctx.lineTo(dir * r * 0.72, r * 0.24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      // Forehead Cream Spines
+      const spineSpecs = [
+        { y: -r * 0.76, rx: r * 0.11, ry: r * 0.14 },
+        { y: -r * 0.52, rx: r * 0.12, ry: r * 0.15 },
+        { y: -r * 0.26, rx: r * 0.1, ry: r * 0.12 }
+      ];
+      ctx.fillStyle = creamColor;
+      spineSpecs.forEach((sp) => {
+        ctx.beginPath();
+        ctx.ellipse(0, sp.y, sp.rx, sp.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+
+      // Big Expressive Eyes
+      [-1, 1].forEach((dir) => {
+        const ex = dir * r * 0.38;
+        const ey = -r * 0.16;
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(ex, ey, r * 0.24, r * 0.28, dir * -0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#250e42';
+        ctx.beginPath();
+        ctx.ellipse(ex + dir * r * 0.03, ey + r * 0.03, r * 0.16, r * 0.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ex - dir * r * 0.03, ey - r * 0.06, r * 0.075, 0, Math.PI * 2);
+        ctx.arc(ex + dir * r * 0.08, ey + r * 0.08, r * 0.04, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Nostrils & Happy Mouth
+      ctx.fillStyle = outlineColor;
+      ctx.beginPath();
+      ctx.arc(-r * 0.09, r * 0.06, Math.max(1.6, r * 0.045), 0, Math.PI * 2);
+      ctx.arc(r * 0.09, r * 0.06, Math.max(1.6, r * 0.045), 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#9d174d';
+      ctx.beginPath();
+      ctx.arc(0, r * 0.22, r * 0.14, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Cute Heart Speech Bubble beside Dragon
+      ctx.save();
+      ctx.translate(-r * 1.18, -r * 0.82 + Math.sin(player.wingPhase * 0.6) * 3);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(r * 0.15, r * 0.2);
+      ctx.lineTo(r * 0.34, r * 0.28);
+      ctx.lineTo(r * 0.25, r * 0.06);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ff4d8d';
+      ctx.beginPath();
+      ctx.moveTo(0, r * 0.11);
+      ctx.bezierCurveTo(-r * 0.16, r * 0.01, -r * 0.14, -r * 0.14, 0, -r * 0.04);
+      ctx.bezierCurveTo(r * 0.14, -r * 0.14, r * 0.16, r * 0.01, 0, r * 0.11);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    function drawSpikyCandy(obs) {
+      const spikes = 8;
+      const outer = obs.radius + 4;
+      const inner = obs.radius * 0.66;
+
+      ctx.save();
+      ctx.translate(obs.x, obs.y);
+      ctx.rotate(obs.rotation);
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#281242';
+      ctx.lineWidth = 2.5;
+      ctx.fillStyle = '#ff4d8d';
+
+      ctx.beginPath();
+      for (let i = 0; i < spikes * 2; i++) {
+        const r = i % 2 === 0 ? outer : inner;
+        const angle = (i * Math.PI) / spikes;
+        const px = Math.cos(angle) * r;
+        const py = Math.sin(angle) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffe600';
+      ctx.beginPath();
+      ctx.arc(0, 0, obs.radius * 0.32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawBouncingSlime(obs) {
+      const squash = 1 + Math.sin(obs.wobble) * 0.14;
+      ctx.save();
+      ctx.translate(obs.x, obs.y);
+      ctx.scale(squash, 2 - squash);
+      ctx.strokeStyle = '#281242';
+      ctx.lineWidth = 2.5;
+      ctx.fillStyle = '#9b5de5';
+      ctx.beginPath();
+      ctx.arc(0, 0, obs.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Grumpy eyes
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-obs.radius * 0.32, -obs.radius * 0.1, obs.radius * 0.2, 0, Math.PI * 2);
+      ctx.arc(obs.radius * 0.32, -obs.radius * 0.1, obs.radius * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#281242';
+      ctx.beginPath();
+      ctx.arc(-obs.radius * 0.32, -obs.radius * 0.08, obs.radius * 0.1, 0, Math.PI * 2);
+      ctx.arc(obs.radius * 0.32, -obs.radius * 0.08, obs.radius * 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawGrumpyCloud(obs) {
+      const r = obs.radius;
+      ctx.save();
+      ctx.translate(obs.x, obs.y);
+      ctx.strokeStyle = '#281242';
+      ctx.lineWidth = 2.5;
+      ctx.fillStyle = '#64748b';
+
+      ctx.beginPath();
+      ctx.arc(-r * 0.45, r * 0.1, r * 0.55, 0, Math.PI * 2);
+      ctx.arc(r * 0.45, r * 0.1, r * 0.55, 0, Math.PI * 2);
+      ctx.arc(0, -r * 0.2, r * 0.68, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Angry brows & eyes
+      ctx.fillStyle = '#ffe600';
+      ctx.beginPath();
+      ctx.arc(-r * 0.28, r * 0.05, r * 0.14, 0, Math.PI * 2);
+      ctx.arc(r * 0.28, r * 0.05, r * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#281242';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.44, -r * 0.12);
+      ctx.lineTo(-r * 0.12, r * 0.02);
+      ctx.moveTo(r * 0.44, -r * 0.12);
+      ctx.lineTo(r * 0.12, r * 0.02);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawGiftBox(gift) {
+      const size = gift.radius * 1.85;
+      ctx.save();
+      ctx.translate(gift.x, gift.y);
+      ctx.rotate(Math.sin(gift.wobble) * 0.14);
+      ctx.strokeStyle = '#281242';
+      ctx.lineWidth = 2.5;
+
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(-size / 2, -size / 2, size, size);
+      ctx.strokeRect(-size / 2, -size / 2, size, size);
+
+      ctx.fillStyle = '#ff4d8d';
+      ctx.fillRect(-4, -size / 2, 8, size);
+      ctx.fillRect(-size / 2, -4, size, 8);
+
+      ctx.fillStyle = '#281242';
+      ctx.font = 'bold 14px "Fredoka", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('?', 0, 1);
+
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.save();
+
+      if (shakeFrames > 0) {
+        const dx = (Math.random() - 0.5) * CONFIG.shakePower;
+        const dy = (Math.random() - 0.5) * CONFIG.shakePower;
+        ctx.translate(dx, dy);
+      }
+
+      const grad = ctx.createLinearGradient(0, 0, 0, viewHeight);
+      grad.addColorStop(0, '#120926');
+      grad.addColorStop(1, '#241247');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
+
+      ctx.strokeStyle = 'rgba(255, 126, 182, 0.06)';
+      ctx.lineWidth = 1;
+      for (let y = bgWaveOffset; y < viewHeight; y += 60) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(viewWidth, y);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      sparkles.forEach((s) => {
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      particles.forEach((p) => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      giftBoxes.forEach((gift) => drawGiftBox(gift));
+
+      obstacles.forEach((obs) => {
+        if (obs.kind === 'CANDY') drawSpikyCandy(obs);
+        else if (obs.kind === 'SLIME') drawBouncingSlime(obs);
+        else drawGrumpyCloud(obs);
+      });
+
+      drawBabyPinkDragon();
+
+      floatingPopups.forEach((fp) => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, fp.alpha);
+        ctx.fillStyle = fp.color;
+        ctx.font = '700 16px "Fredoka", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(fp.text, fp.x, fp.y);
+        ctx.restore();
+      });
+
+      ctx.restore();
+    }
+
+    // ==========================================
+    // 9. MAIN GAME LOOP
+    // ==========================================
+    let lastTimestamp = null;
+
+    function gameLoop(timestamp) {
+      if (lastTimestamp === null) lastTimestamp = timestamp;
+      const elapsedMs = Math.min(50, Math.max(0, timestamp - lastTimestamp));
+      lastTimestamp = timestamp;
+      const dt = elapsedMs / (1000 / 60);
+
+      update(dt);
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
